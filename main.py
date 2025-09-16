@@ -2,6 +2,8 @@ from fastapi import FastAPI, HTTPException, status, Path
 from typing import Optional
 from pydantic import BaseModel
 
+# Run server: uvicorn main:app --reload
+
 # CRUD | HTTP request
 # Create | POST
 # Read | GET
@@ -72,5 +74,22 @@ def update_user(user_id:int, user:UpdateUser):
     return current_user
 
 # Delete User
+@app.delete("/users/{user_id}")
+def delete_user(user_id:int):
+    if user_id not in users:
+        raise HTTPException(status_code=404, detail="User is not here!")
+
+    deleted_user = users.pop(user_id)
+    return {"message": "User has been deleted", "deleted_user": deleted_user}
 
 #Search for User
+@app.get("/users/search/")
+def search_by_name(name: Optional[str] = None):
+    if not name:
+        return {"message": "Name parameter is required"}
+
+    for user in users.values():
+        if user["name"] == name:
+            return user
+
+    raise HTTPException(status_code=404, detail="User not found")
