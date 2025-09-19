@@ -4,7 +4,7 @@ from sqlalchemy.orm import sessionmaker, Session, declarative_base
 from typing import Optional, List
 from pydantic import BaseModel
 
-# Run server: uvicorn main:app --reload
+# Run server: uvicorn main_fast_sql:app --reload
 
 # CRUD | HTTP request
 # Create | POST
@@ -60,11 +60,12 @@ def root():
 
 @app.get("/users/{user_id}", response_model=UserResponse)
 def get_user(user_id: int, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.id == user.id).first()
+    user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     return user
 
+# Create User
 @app.post("/users/", response_model=UserResponse)
 def create_user(user: UserCreate, db: Session = Depends(get_db)):
     if db.query(User).filter(User.email == user.email).first():
@@ -76,3 +77,33 @@ def create_user(user: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
     return new_user
+
+# Update User
+@app.put("/users/{user_id}",response_model=UserResponse)
+def update_user(user_id: int, user: UserCreate, db: Session = Depends(get_db)):
+    db_user = db.query(User).filter(User.id == user_id).first()
+    if not db_user:
+        raise HTTPException(status_code=404, detail="User does not exist!")
+
+    for field, value in user.dict().items():
+        setattr(db_user, field, value)
+
+    db.commit()
+    db.refresh(db_user)
+    return db_user
+
+# Delete User
+@app.delete("/users/{user_id}")
+def delete_user(user_id: int, db: Session = Depends(get_db)):
+    db_user = db.query(User).filter(User.id == user_id).first()
+    if not db_user:
+        raise HTTPException(status_code=404, detail="User does not exist!")
+
+    db.delete(db_user)
+    db.commit()
+    return {"message": "User deleted"}
+
+# Get All Users
+@app.get("/users/", response_model=List[UserResponse])
+def get_all_users(db: Session = Depends(get_db)):
+    return db.query(User).all()
